@@ -76,13 +76,12 @@ C = B * log2(1 + SNR_lin);              % Shannon channel capacity [bit/s]
 efficiency_vs_shannon = (Rb / C) * 100; % Percentage of Shannon limit achieved
 
 %% 3.3.5
-figure;
+fig1 = figure(1); 
 
-% Bar chart comparing Achievable Bit Rate (Rb) and Shannon Capacity (C)
 b = bar([Rb / 1e6, C / 1e6], 0.5);
 b.FaceColor = 'flat';
-b.CData(1, :) = [0.00, 0.45, 0.74]; % Blue for Rb
-b.CData(2, :) = [0.85, 0.33, 0.10]; % Orange-red for C
+b.CData(1, :) = [0.00, 0.45, 0.74]; 
+b.CData(2, :) = [0.85, 0.33, 0.10]; 
 
 grid on;
 set(gca, 'XTickLabel', {sprintf('Achievable Bit Rate R_b\n(%s)', selected_MODCOD), ...
@@ -92,14 +91,14 @@ title(sprintf('DVB-S2X Bit Rate vs. Shannon Limit (B = %.0f MHz, SNR = %.2f dB)'
     B / 1e6, SNR_dB));
 ylim([0, (C / 1e6) * 1.18]);
 
-% Add numerical labels above each bar
 text(1, Rb / 1e6 + 5, sprintf('%.2f Mbit/s\n(%.1f%% of C | %d HD ch.)', ...
     Rb / 1e6, efficiency_vs_shannon, N_HD_channels), ...
     'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontWeight', 'bold');
 text(2, C / 1e6 + 5, sprintf('%.2f Mbit/s\n(Theoretical Bound)', C / 1e6), ...
     'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontWeight', 'bold');
-exportgraphics(gca, "A2_3_3_1.png", 'Resolution', 300);
 
+
+exportgraphics(fig1, "A2_3_3_1.png", 'Resolution', 300);
 % Comments about the obtained results
 %    Proximity to the Shannon Limit (~84.3% Efficiency):
 %    With an available SNR (= Es/N0) of 13.52 dB over B = 36 MHz, the highest
@@ -125,3 +124,55 @@ exportgraphics(gca, "A2_3_3_1.png", 'Resolution', 300);
 %    0.05 to 0.20), physical-layer framing overhead (PLFRAME headers and phase-
 %    tracking pilots needed for 32APSK), and transport stream encapsulation
 %    would slightly reduce the net user throughput.
+
+%% Exercise 3 - Part 4
+
+% Ex 3.4.1
+% The transmitted power is varied from 10W to 250W, with a step of 5 W. 
+% This range includes low-power operating conditions and high-power conditions 
+% representative of a satellite transponder. The bandwidth is varied from 
+% 5 MHz to 100 MHz, with a step of 2 MHz. This range covers narrowband 
+% allocations and wideband satellite carriers. The nominal values selected 
+% for the link budget are kept fixed when varying the other parameter.
+%
+
+PTX0 = 100;
+PTX1 = 10:1:250;
+
+PTX1_dBW = 10*log10(PTX1);
+B_MHz = 5:0.5:100;
+B = B_MHz*1e6;
+B_0   = 36e6; 
+
+diff_Rb_PTX = zeros(size(PTX1));
+diff_eta_PTX = zeros(size(PTX1));
+
+for i = 1:length(PTX1)
+    SNR_curr_dB = SNR_dB + 10*log10(PTX1(i) / PTX0);
+
+    valid_idx = find(req_EsN0_dB <= SNR_curr_dB);
+    if ~isempty(valid_idx)
+        [max_eta, best_sub_idx] = max(eta_spec_vec(valid_idx));
+        diff_eta_PTX(i) = max_eta;
+        diff_Rb_PTX(i)  = max_eta * B_0;
+    else
+        diff_eta_PTX(i) = 0;
+        diff_Rb_PTX(i)  = 0; 
+    end
+end
+
+%% 3.4.2
+fig2 = figure(2); 
+
+plot(PTX1, diff_Rb_PTX / 1e6, 'b-', 'LineWidth', 2);
+grid on;
+xlabel('Transmitted Power P_{TX} [W]');
+ylabel('Achievable Bit Rate R_b [Mbit/s]');
+title('Exercise 3.4 - Bit Rate vs Transmitted Power P_{TX} (B = 36 MHz)');
+yline(Rb/1e6, '--r', 'Nominal Operating Point');
+
+exportgraphics(fig2, "A2_3_4_PTX.png", 'Resolution', 300);
+
+
+
+

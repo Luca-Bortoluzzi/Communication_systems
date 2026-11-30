@@ -66,3 +66,6 @@ Units = {'dBi'; 'dBi'; 'dBW'; 'dBW'; 'dB'; 'dB'; 'dB'; 'dBW'; 'dBW'; 'dB'};
 
 LinkBudgetTable = table(Parameters, Values, Units);
 disp(LinkBudgetTable);
+
+
+
