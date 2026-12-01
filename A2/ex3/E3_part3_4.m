@@ -173,6 +173,29 @@ yline(Rb/1e6, '--r', 'Nominal Operating Point');
 
 exportgraphics(fig2, "A2_3_4_PTX.png", 'Resolution', 300);
 
+%% 3.4.3
 
+diff_Rb_B  = zeros(size(B));
+diff_eta_B = zeros(size(B));
 
+for j = 1:length(B)
+    SNR_curr_dB = SNR_dB - 10*log10(B(j) / B_0);
+    valid_idx = find(req_EsN0_dB <= SNR_curr_dB);
+    if ~isempty(valid_idx)
+        max_eta = max(eta_spec_vec(valid_idx));
+        diff_eta_B(j) = max_eta;
+        diff_Rb_B(j)  = max_eta * B(j);
+    end
+end
 
+fig3 = figure(3); 
+plot(B_MHz, diff_Rb_B / 1e6, 'm-', 'LineWidth', 2); 
+hold on;
+plot(B_0 / 1e6, Rb / 1e6, 'ro', 'MarkerSize', 8, 'MarkerFaceColor', 'r');
+yline(Rb / 1e6, '--r', 'Nominal Operating Point', 'LineWidth', 1.2); 
+hold off;
+grid on; 
+xlabel('Bandwidth B [MHz]'); 
+ylabel('Achievable Bit Rate R_b [Mbit/s]');
+title(sprintf('Exercise 3.4 - Bit Rate vs Bandwidth B (P_{TX} = %d W)', PTX0)); 
+legend('Achievable R_b', 'Nominal Point', 'Location', 'southeast');
