@@ -125,43 +125,48 @@ exportgraphics(fig1, "A2_3_3_1.png", 'Resolution', 300);
 %    tracking pilots needed for 32APSK), and transport stream encapsulation
 %    would slightly reduce the net user throughput.
 
+
 %% Exercise 3 - Part 4
 
-% Ex 3.4.1
-% The transmitted power is varied from 10W to 250W, with a step of 5 W. 
-% This range includes low-power operating conditions and high-power conditions 
-% representative of a satellite transponder. The bandwidth is varied from 
-% 5 MHz to 100 MHz, with a step of 2 MHz. This range covers narrowband 
-% allocations and wideband satellite carriers. The nominal values selected 
-% for the link budget are kept fixed when varying the other parameter.
-%
+%% Ex 3.4.1 - Parametric Sweep Setup & Transmit Power Variation
+% The transmitted power is varied from 10 W to 250 W to evaluate low-power 
+% and high-power operating regimes of the satellite transponder.
+% The bandwidth is varied from 5 MHz to 100 MHz to cover narrowband and 
+% wideband carrier allocations. Nominal link budget parameters remain fixed 
+% when sweeping the other variable.
 
-PTX0 = 100;
-PTX1 = 10:1:250;
+PTX0 = 100;                     % Nominal transmitted power [W]
+PTX1 = 10:1:250;                % Transmitted power sweep vector [W]
 
-PTX1_dBW = 10*log10(PTX1);
-B_MHz = 5:0.5:100;
-B = B_MHz*1e6;
-B_0   = 36e6; 
+PTX1_dBW = 10*log10(PTX1);      % Transmitted power sweep in dBW
+B_MHz = 5:0.5:100;              % Bandwidth sweep vector [MHz]
+B = B_MHz * 1e6;                % Bandwidth sweep vector [Hz]
+B_0 = 36e6;                     % Nominal channel bandwidth [Hz]
 
-diff_Rb_PTX = zeros(size(PTX1));
+% Preallocate arrays for spectral efficiency and bit rate vs. P_TX
+diff_Rb_PTX  = zeros(size(PTX1));
 diff_eta_PTX = zeros(size(PTX1));
 
+% Compute achievable bit rate across the transmitted power range (fixed B = B_0)
 for i = 1:length(PTX1)
+    % Scale nominal SNR linearly with the transmit power ratio
     SNR_curr_dB = SNR_dB + 10*log10(PTX1(i) / PTX0);
 
+    % Identify all DVB-S2X MODCODs supported at the current Es/N0 (= SNR)
     valid_idx = find(req_EsN0_dB <= SNR_curr_dB);
     if ~isempty(valid_idx)
-        [max_eta, best_sub_idx] = max(eta_spec_vec(valid_idx));
+        % Select the supported MODCOD maximizing spectral efficiency
+        [max_eta, ~] = max(eta_spec_vec(valid_idx));
         diff_eta_PTX(i) = max_eta;
-        diff_Rb_PTX(i)  = max_eta * B_0;
+        diff_Rb_PTX(i)  = max_eta * B_0;    % Bit rate for roll-off alpha = 0
     else
+        % Link outage: SNR falls below the lowest supported MODCOD threshold
         diff_eta_PTX(i) = 0;
         diff_Rb_PTX(i)  = 0; 
     end
 end
 
-%% 3.4.2
+%% 3.4.2 - Plot: Achievable Bit Rate vs. Transmitted Power
 fig2 = figure(2); 
 
 plot(PTX1, diff_Rb_PTX / 1e6, 'b-', 'LineWidth', 2);
@@ -169,22 +174,36 @@ grid on;
 xlabel('Transmitted Power P_{TX} [W]');
 ylabel('Achievable Bit Rate R_b [Mbit/s]');
 title('Exercise 3.4 - Bit Rate vs Transmitted Power P_{TX} (B = 36 MHz)');
-yline(Rb/1e6, '--r', 'Nominal Operating Point');
+yline(Rb / 1e6, '--r', 'Nominal Operating Point');
 
 exportgraphics(fig2, "A2_3_4_PTX.png", 'Resolution', 300);
 
-%% 3.4.3
+% Comments on Bit Rate vs. Transmitted Power (3.4.2):
+%  - Staircase Behavior: Because the symbol rate Rs = B_0 is fixed, the
+%    achievable bit rate increases in discrete steps whenever the SNR crosses
+%    the Es/N0 threshold of a higher-order DVB-S2X MODCOD.
+%  - Diminishing Returns at High Power: Due to the logarithmic relationship
+%    between power in watts and SNR in dB, large power increments at the top
+%    end yield progressively smaller SNR gains, eventually saturating once the
+%    highest table entry (256APSK 3/4, 5.90 bit/s/Hz) is reached.
 
+%% 3.4.3 - Bandwidth Sweep & Plot: Achievable Bit Rate vs. Bandwidth
+% Preallocate arrays for spectral efficiency and bit rate vs. Bandwidth
 diff_Rb_B  = zeros(size(B));
 diff_eta_B = zeros(size(B));
 
+% Compute achievable bit rate across the bandwidth range (fixed P_TX = PTX0)
 for j = 1:length(B)
+    % Thermal noise power scales linearly with B (N = k*T_sys*B), reducing SNR
     SNR_curr_dB = SNR_dB - 10*log10(B(j) / B_0);
+    
+    % Identify all DVB-S2X MODCODs supported at the current Es/N0 (= SNR)
     valid_idx = find(req_EsN0_dB <= SNR_curr_dB);
     if ~isempty(valid_idx)
+        % Select the supported MODCOD maximizing spectral efficiency
         max_eta = max(eta_spec_vec(valid_idx));
         diff_eta_B(j) = max_eta;
-        diff_Rb_B(j)  = max_eta * B(j);
+        diff_Rb_B(j)  = max_eta * B(j);     % Bit rate scales with both eta and B
     end
 end
 
@@ -199,3 +218,15 @@ xlabel('Bandwidth B [MHz]');
 ylabel('Achievable Bit Rate R_b [Mbit/s]');
 title(sprintf('Exercise 3.4 - Bit Rate vs Bandwidth B (P_{TX} = %d W)', PTX0)); 
 legend('Achievable R_b', 'Nominal Point', 'Location', 'southeast');
+
+exportgraphics(fig3, "A2_3_4_B.png", 'Resolution', 300);
+
+% Comments on Bit Rate vs. Bandwidth (3.4.3):
+%  - Sawtooth / Piecewise-Linear Trend: Widening the bandwidth increases the
+%    symbol rate (Rs = B), causing R_b to grow linearly while a given MODCOD
+%    remains valid. However, higher noise power lowers SNR, forcing periodic
+%    downward jumps whenever the link steps down to a more robust MODCOD.
+%  - Bandwidth-Limited vs. Power-Limited Regimes: At narrow bandwidths, high
+%    SNR saturates the highest available MODCOD (256APSK 3/4), making the link
+%    strictly bandwidth-limited. At wide bandwidths, the net throughput gain
+%    flattens out as the system transitions into the power-limited regime.
